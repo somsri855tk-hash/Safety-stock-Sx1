@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Safety Stock 19D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&family=Kanit:wght@500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></script>
+  <style>
+    :root{
+      --bg:#eaf6ff; --paper:#ffffff; --ink:#0b2545; --muted:#5b7a99; --line:#d6ecfb; --soft:#e3f3ff;
+      --latte:#0ea5e9; --latte2:#7dd3fc; --sage:#14b8a6; --sagebg:#ccfbf1;
+      --alert:#f43f5e; --alertbg:#ffe4e6; --over:#6366f1; --overbg:#e0e7ff;
+      --pend:#94a3b8; --pendbg:#f1f5f9; --nouse:#cbd5e1; --nousebg:#f8fafc;
+      --in:#14b8a6; --out:#f43f5e;
+      --radius:18px; --shadow:0 1px 2px rgba(11,37,69,.05),0 8px 24px -14px rgba(11,37,69,.25);
+      --serif:'Kanit',sans-serif; --sans:'Prompt',system-ui,sans-serif;
+      --grad:linear-gradient(135deg,#0ea5e9 0%,#38bdf8 45%,#818cf8 100%);
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;font-family:var(--sans);background:var(--bg);color:var(--ink);font-size:14.5px}
+    button,input,select,textarea{font-family:inherit;color:inherit}
+    button{cursor:pointer}
+    .hidden{display:none!important}
+    .viewer .admin-only{display:none!important}
+    .admin .viewer-only{display:none!important}
+    h1,h2,h3,.serif{font-family:var(--serif)}
+
+    /* ---------- Floating supplies ---------- */
+    .floaters{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+    .fl{position:absolute;color:var(--latte);opacity:.16;animation:float var(--d,7s) ease-in-out infinite alternate;animation-delay:var(--dl,0s)}
+    .fl svg{width:100%;height:100%;display:block}
+    @keyframes float{from{transform:translateY(0) rotate(var(--r0,-6deg))}to{transform:translateY(-26px) rotate(var(--r1,6deg))}}
+    @media (prefers-reduced-motion:reduce){.fl{animation:none}}
+    .login-art{display:flex;justify-content:center;gap:14px;margin-bottom:8px;color:var(--latte)}
+    .login-art span{width:46px;height:46px;animation:float 2.6s ease-in-out infinite alternate}
+    .login-art span:nth-child(2){animation-delay:.4s}.login-art span:nth-child(3){animation-delay:.8s}.login-art span:nth-child(4){animation-delay:1.2s}.login-art span:nth-child(5){animation-delay:1.6s}
+
+    /* ---------- Login ---------- */
+    #login{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;background:rgba(234,246,255,.6)}
+    .login-card{position:relative;z-index:1;background:var(--paper);border-radius:28px;padding:34px 30px;width:100%;max-width:420px;box-shadow:0 30px 60px -30px rgba(11,37,69,.4);border:1px solid var(--line);text-align:center}
+    .login-card h1{margin:6px 0 2px;font-size:26px;letter-spacing:.3px}
+    .login-card .tag{color:var(--muted);margin:0 0 20px;font-size:13.5px;line-height:1.6}
+    .field{width:100%;padding:13px 16px;border-radius:14px;border:1.5px solid var(--line);font-size:15px;outline:none;background:#fff;transition:.2s}
+    .field:focus{border-color:var(--latte);box-shadow:0 0 0 4px #bae6fd}
+    .seg{display:flex;background:var(--soft);border-radius:14px;padding:4px;gap:4px;margin:12px 0}
+    .seg button{flex:1;border:none;background:transparent;padding:9px 8px;border-radius:11px;font-size:14px;color:var(--muted)}
+    .seg button.on{background:#fff;color:var(--ink);box-shadow:0 2px 8px -4px rgba(11,37,69,.3);font-weight:500}
+    .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0 0}
+    .chip{border:1px solid var(--line);background:#fff;color:var(--latte);padding:5px 12px;border-radius:999px;font-size:12.5px}
+    .hint{font-size:12px;color:var(--muted);margin-top:6px}
+
+    /* ---------- Buttons ---------- */
+    .btn{border:none;border-radius:12px;padding:10px 18px;font-size:14px;font-weight:500;transition:.15s;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+    .btn:active{transform:scale(.97)}
+    .btn-pri{background:var(--ink);color:#fff}
+    .btn-pri:hover{background:#061a33}
+    .btn-latte{background:var(--latte);color:#fff}
+    .btn-soft{background:var(--soft);color:var(--ink)}
+    .btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+    .btn-in{background:var(--sagebg);color:#0f766e}
+    .btn-out{background:var(--alertbg);color:var(--alert)}
+    .btn-xls{background:#ccfbf1;color:#0f766e}
+    .btn-pdf{background:#ffe4e6;color:#be123c}
+    .btn-block{width:100%;margin-top:14px;padding:13px}
+    .btn-sm{padding:6px 12px;font-size:13px;border-radius:10px}
+    .btn-xs{padding:4px 9px;font-size:12px;border-radius:8px}
+
+    /* ---------- Layout ---------- */
+    header{position:sticky;top:0;z-index:20;background:rgba(234,246,255,.85);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+    .hwrap{max-width:1400px;margin:0 auto;padding:14px 20px 8px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+    .logo{width:44px;height:44px;border-radius:50%;background:var(--ink);display:grid;place-items:center;color:#eaf6ff;font-family:var(--serif);font-weight:700;font-size:15px}
+    .brand b{font-family:var(--serif);font-size:19px;display:block;font-weight:600}
+    .brand small{color:var(--muted);font-size:12px}
+    .hello{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13.5px}
+    .avatar{width:36px;height:36px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:600;color:var(--latte);border:1px solid var(--line)}
+    .role{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin-left:4px;vertical-align:middle}
+    .role.a{background:var(--ink);color:#fff}.role.v{background:var(--soft);color:var(--muted)}
+    nav.tabs{max-width:1400px;margin:0 auto;padding:0 20px 10px;display:flex;gap:4px;overflow-x:auto}
+    .tab{border:none;background:transparent;padding:8px 16px;border-radius:999px;font-size:14px;color:var(--muted);white-space:nowrap}
+    .tab:hover{color:var(--ink)}
+    .tab.active{background:var(--paper);color:var(--ink);box-shadow:var(--shadow);font-weight:500}
+    .badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--alert);color:#fff;font-size:11.5px;font-weight:600;margin-left:4px}
+    .badge.zero{background:var(--sage)}
+    main{position:relative;z-index:1;max-width:1400px;margin:0 auto;padding:18px 20px 60px}
+    .phead{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+    .phead h2{margin:0;font-size:22px;font-weight:600}
+    .phead p{margin:2px 0 0;color:var(--muted);font-size:13px}
+    .phead .xbar{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+
+    /* ---------- Cards ---------- */
+    .card{background:var(--paper);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow);border:1px solid var(--line)}
+    .card h3{margin:0 0 12px;font-size:16px;font-weight:600}
+    .card h3 small{color:var(--muted);font-weight:400;font-size:12.5px;font-family:var(--sans)}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+    .kpi{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;transition:.2s;position:relative;box-shadow:var(--shadow)}
+    .kpi[data-jump]{cursor:pointer}
+    .kpi[data-jump]:hover{transform:translateY(-2px)}
+    .kpi .lbl{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+    .kpi .dot{width:8px;height:8px;border-radius:50%}
+    .kpi .val{font-family:var(--serif);font-size:32px;font-weight:600;line-height:1.25}
+    .kpi .sub{font-size:11.5px;color:var(--muted)}
+    .grid2{display:grid;grid-template-columns:1fr 1.6fr;gap:14px;margin-bottom:14px}
+    .grid2e{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+    @media(max-width:900px){.grid2,.grid2e{grid-template-columns:1fr}}
+    .chart-box{position:relative;height:290px}
+    .rule{display:flex;gap:8px;flex-wrap:wrap;font-size:13px}
+    .rule span{background:var(--soft);padding:6px 12px;border-radius:10px}
+
+    /* ---------- Toolbar & table ---------- */
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+    .search{flex:1;min-width:220px}
+    .search input{width:100%;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);font-size:14px;outline:none;background:#fff}
+    .search input:focus{border-color:var(--latte)}
+    .fchip{border:1px solid var(--line);background:#fff;padding:6px 13px;border-radius:999px;font-size:13px;color:var(--muted)}
+    .fchip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+    .switch{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+    .dinput{padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-size:13.5px;outline:none}
+    .dinput:focus{border-color:var(--latte)}
+    .table-wrap{overflow:auto;max-height:calc(100vh - 250px);border-radius:14px;border:1px solid var(--line);background:#fff}
+    table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px}
+    table.t thead th{position:sticky;top:0;background:#f0f9ff;z-index:2;padding:10px;text-align:left;font-weight:600;color:var(--ink);border-bottom:1px solid var(--line);white-space:nowrap;user-select:none}
+    table.t thead th[data-k]{cursor:pointer}
+    table.t thead th.num{text-align:right}
+    table.t thead th .arr{opacity:.3;font-size:10px;margin-left:3px}
+    table.t thead th.sorted .arr{opacity:1}
+    table.t tbody td{padding:8px 10px;border-bottom:1px solid #e0f2fe;vertical-align:middle}
+    table.t tbody tr:hover td{background:#f0f9ff}
+    table.t tbody tr.row-alert td{background:#fff1f2}
+    td.num{text-align:right;font-variant-numeric:tabular-nums}
+    td.code{font-weight:600;color:var(--latte);white-space:nowrap}
+    td.name{min-width:240px;max-width:420px}
+    td.unit{color:var(--muted);white-space:nowrap;font-size:12.5px}
+    td.m{color:#b6c7d6;font-size:12px;text-align:right}
+    td.m.has{color:var(--ink)}
+    td.act{white-space:nowrap}
+    .oh{width:80px;padding:6px 8px;border-radius:9px;border:1.5px solid var(--line);text-align:right;font-size:13.5px;outline:none}
+    .oh:focus{border-color:var(--latte)}
+    .oh.dirty{border-color:#facc15;background:#fef9c3}
+    .pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+    .s-alert{background:var(--alertbg);color:var(--alert)}
+    .s-ok{background:var(--sagebg);color:#0f766e}
+    .s-pending{background:var(--pendbg);color:var(--pend)}
+    .s-over{background:var(--overbg);color:#4338ca}
+    .s-nouse{background:var(--nousebg);color:#94a3b8}
+    .t-IN{background:var(--sagebg);color:#0f766e}.t-OUT{background:var(--alertbg);color:var(--alert)}.t-COUNT{background:var(--overbg);color:#4338ca}
+    .sug{font-weight:600;color:var(--alert)}
+    .bar{height:5px;border-radius:5px;background:#e0f2fe;overflow:hidden;margin-top:4px;width:80px;margin-left:auto}
+    .bar i{display:block;height:100%;border-radius:5px}
+    .count{color:var(--muted);font-size:12.5px}
+    .plus{color:#0f766e;font-weight:600}.minus{color:var(--alert);font-weight:600}
+
+    /* ---------- Entry form ---------- */
+    .entry{margin-bottom:14px;border:1.5px dashed var(--latte2);background:#f0f9ff}
+    .entry .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+    .entry label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px}
+    .lines{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+    .line{display:grid;grid-template-columns:28px 1fr 110px 170px 36px;gap:8px;align-items:center}
+    .line .n{color:var(--muted);font-size:12px;text-align:center}
+    .line .info{font-size:12px;color:var(--muted);line-height:1.4}
+    @media(max-width:700px){.line{grid-template-columns:24px 1fr 80px 36px}.line .info{display:none}}
+
+    /* ---------- Save bar ---------- */
+    #savebar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(160%);background:var(--ink);color:#fff;padding:9px 10px 9px 18px;border-radius:999px;display:flex;align-items:center;gap:12px;box-shadow:0 20px 40px -10px rgba(0,0,0,.4);transition:.3s;z-index:30;font-size:13.5px}
+    #savebar.show{transform:translateX(-50%) translateY(0)}
+
+    /* ---------- Alerts ---------- */
+    .alert-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+    .acard{background:var(--paper);border-radius:16px;padding:14px 16px;border:1px solid var(--line);border-left:4px solid var(--alert);box-shadow:var(--shadow)}
+    .acard .code{font-weight:600;color:var(--alert);font-size:12.5px}
+    .acard .nm{font-size:13.5px;margin:3px 0 10px;min-height:38px}
+    .acard .nums{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+    .acard .nums div{background:var(--soft);border-radius:10px;padding:6px 2px}
+    .acard .nums b{display:block;font-size:16px;font-family:var(--serif)}
+    .acard .nums small{font-size:11px;color:var(--muted)}
+    .acard .nums .go{background:var(--ink);color:#fff}.acard .nums .go small{color:#bae6fd}
+    .empty{text-align:center;padding:46px 20px;color:var(--muted)}
+    .empty .e{width:70px;height:70px;margin:0 auto 8px;color:var(--latte);animation:float 3s ease-in-out infinite alternate}
+
+    /* ---------- Modal ---------- */
+    .modal{position:fixed;inset:0;background:rgba(11,37,69,.35);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:40;padding:16px}
+    .modal-card{background:var(--paper);border-radius:22px;padding:22px;width:100%;max-width:620px;max-height:92vh;overflow:auto;border:1px solid var(--line)}
+    .modal-card h2{margin:0 0 12px;font-size:19px}
+    .frm{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .frm label{font-size:12.5px;color:var(--muted);display:block;margin-bottom:3px}
+    .frm input{width:100%;padding:9px 11px;border-radius:11px;border:1.5px solid var(--line);font-size:14px;outline:none;background:#fff}
+    .frm input:focus{border-color:var(--latte)}
+    .frm .full{grid-column:1/-1}
+    .months{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+    .months input{text-align:right}
+    .preview{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .preview div{flex:1;min-width:100px;background:var(--soft);border-radius:12px;padding:9px;text-align:center}
+    .preview b{display:block;font-size:19px;font-family:var(--serif)}
+    .preview small{color:var(--muted);font-size:11.5px}
+    .mactions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+    .mactions .left{margin-right:auto}
+
+    /* ---------- Toast, loader, pdf stage ---------- */
+    #toast{position:fixed;top:16px;left:50%;transform:translateX(-50%) translateY(-160%);background:var(--paper);border-radius:14px;padding:11px 18px;box-shadow:0 15px 35px -10px rgba(0,0,0,.25);z-index:60;transition:.3s;font-size:14px;border-left:4px solid var(--sage);max-width:90vw}
+    #toast.show{transform:translateX(-50%) translateY(0)}
+    #toast.err{border-left-color:var(--alert)}
+    #loader{position:fixed;inset:0;background:rgba(234,246,255,.75);display:flex;align-items:center;justify-content:center;z-index:55;flex-direction:column;gap:10px;color:var(--latte)}
+    #loader .cup{width:64px;height:64px;animation:float 1.2s ease-in-out infinite alternate}
+    footer{position:relative;z-index:1;text-align:center;color:var(--muted);font-size:12px;padding:0 20px 24px}
+    footer a{color:var(--latte)}
+    #pdfStage{position:fixed;left:-10000px;top:0;width:1080px;background:#fff;color:#222;font-family:var(--sans);padding:24px}
+    #pdfStage h1{font-family:var(--serif);font-size:20px;margin:0 0 4px}
+    #pdfStage .meta{font-size:12px;color:#666;margin-bottom:12px}
+    #pdfStage h2{font-family:var(--serif);font-size:15px;margin:16px 0 8px}
+    #pdfStage table{width:100%;border-collapse:collapse;font-size:10.5px}
+    #pdfStage th{background:#e0f2fe;padding:5px 4px;border:1px solid #bae6fd;text-align:center}
+    #pdfStage td{padding:4px;border:1px solid #e0f2fe;vertical-align:top}
+    #pdfStage td.n{text-align:right;white-space:nowrap}
+    #pdfStage tr{page-break-inside:avoid}
+    #pdfStage tr.al td{background:#fff1f2}
+    #pdfStage .imgs{display:flex;gap:14px;flex-wrap:wrap}
+    #pdfStage .imgs img{width:48%;max-height:300px;object-fit:contain}
+    /* ---------- Gen Z sky-blue overrides ---------- */
+    body{background:radial-gradient(700px 380px at 0% 0%,#bae6fd 0,transparent 60%),radial-gradient(600px 360px at 100% 10%,#c7d2fe 0,transparent 60%),radial-gradient(700px 400px at 50% 110%,#a5f3fc 0,transparent 60%),var(--bg);background-attachment:fixed;min-height:100vh}
+    #login{background:linear-gradient(135deg,rgba(14,165,233,.85),rgba(56,189,248,.75) 50%,rgba(129,140,248,.8))}
+    .login-card{border-radius:32px;border:3px solid #0b2545;box-shadow:8px 8px 0 #0b2545}
+    .login-card h1{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:30px}
+    .login-art{color:#0ea5e9}
+    .fl{color:#0ea5e9;opacity:.22}
+    .logo{background:var(--grad);border-radius:16px;transform:rotate(-6deg);box-shadow:3px 3px 0 #0b2545;color:#fff}
+    .btn-pri{background:var(--grad);color:#fff;box-shadow:3px 3px 0 #0b2545}
+    .btn-pri:hover{filter:brightness(1.05);background:var(--grad)}
+    .btn-latte{background:#0ea5e9;color:#fff}
+    .tab.active{background:var(--grad);color:#fff;box-shadow:2px 2px 0 #0b2545}
+    .card,.kpi{border-radius:22px;border:2px solid #d6ecfb}
+    .kpi{overflow:hidden}
+    .kpi::before{content:'';position:absolute;left:0;top:0;right:0;height:5px;background:var(--grad)}
+    .kpi .val{font-size:34px}
+    .fchip.on{background:var(--grad);border-color:transparent}
+    .badge{box-shadow:1.5px 1.5px 0 #0b2545}
+    .acard{border-left:6px solid var(--alert)}
+    .acard .nums .go{background:var(--grad)}
+    #savebar{background:#0b2545}
+    .entry{border:2px dashed #38bdf8}
+    .sync{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);background:#fff;border:1.5px solid var(--line);padding:4px 10px;border-radius:999px}
+    .sync i{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:pulse 2s infinite}
+    .sync.off i{background:#cbd5e1;animation:none}
+    @keyframes pulse{70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+    #newData{position:fixed;top:14px;right:14px;z-index:35;background:#0b2545;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;display:flex;gap:10px;align-items:center;font-size:13px;box-shadow:0 10px 25px -8px rgba(11,37,69,.5)}
+    /* ---------- Mobile ---------- */
+    @media (max-width:640px){
+      html,body{font-size:14px}
+      .hwrap{padding:10px 14px 6px;gap:10px}
+      .brand small{display:none}
+      .hello{width:100%;margin-left:0;justify-content:space-between}
+      .sync span{display:none}
+      nav.tabs{padding:0 14px 8px}
+      .tab{padding:7px 12px;font-size:13px}
+      main{padding:14px 12px 80px}
+      .phead h2{font-size:19px}
+      .phead .xbar{margin-left:0;width:100%}
+      .phead .xbar .btn{flex:1}
+      .kpis{grid-template-columns:repeat(2,1fr);gap:10px}
+      .kpi{padding:12px 14px}
+      .kpi .val{font-size:26px}
+      .card{padding:14px}
+      .chart-box{height:240px}
+      .search{min-width:100%}
+      .entry .row > div{width:100%}
+      .seg button{font-size:13px}
+      .table-wrap{max-height:none}
+      td.name{min-width:200px}
+      .modal{align-items:flex-end;padding:0}
+      .modal-card{border-radius:22px 22px 0 0;max-height:88vh}
+      .months{grid-template-columns:repeat(4,1fr)}
+      .login-card{padding:26px 20px}
+      #savebar{width:calc(100% - 24px);justify-content:space-between}
+      #newData{left:12px;right:12px;justify-content:space-between}
+    }
+  </style>
+</head>
+<body class="viewer">
+
+  <div class="floaters" id="floaters"></div>
+
+  <!-- ===== Login (no password) ===== -->
+  <div id="login">
+    <div class="login-card">
+      <div class="login-art" id="loginArt"></div>
+      <h1>Safety Stock 19D</h1>
+      <p class="tag">เช็กสต็อกเวชภัณฑ์หอผู้ป่วย 19D แบบชิล ๆ 💙<br>บอกชื่อแล้วเข้าได้เลย ไม่ต้องมีรหัสผ่าน</p>
+      <input id="loginName" class="field" placeholder="ชื่อเล่น หรือ ชื่อ-สกุล" maxlength="60" autocomplete="off">
+      <div class="seg" id="roleSeg">
+        <button data-role="viewer" class="on">👀 ผู้ใช้ทั่วไป</button>
+        <button data-role="admin">🔑 Admin</button>
+      </div>
+      <div id="pinBox" class="hidden">
+        <input id="loginPin" class="field" type="password" inputmode="numeric" placeholder="PIN ผู้ดูแล" maxlength="20" autocomplete="off">
+        <div class="hint">Admin รับเข้า / ตัดใช้ / แก้ไขข้อมูลได้ · ผู้ใช้ทั่วไปดูได้อย่างเดียว</div>
+      </div>
+      <div class="chips" id="recentNames"></div>
+      <button class="btn btn-pri btn-block" onclick="doLogin()">เข้าใช้งาน</button>
+    </div>
+  </div>
+
+  <!-- ===== Header ===== -->
+  <header id="appHeader" class="hidden">
+    <div class="hwrap">
+      <div class="logo">19D</div>
+      <div class="brand">
+        <b>Safety Stock</b>
+        <small id="unitName">หน่วยงาน 19D</small>
+      </div>
+      <div class="hello">
+        <span class="sync" id="sync" title="ข้อมูลซิงก์อัตโนมัติทุก 15 วินาที"><i></i><span id="syncText">Live</span></span>
+        <button class="btn btn-ghost btn-sm" onclick="loadData()" title="โหลดข้อมูลใหม่">↻ รีเฟรช</button>
+        <div class="avatar" id="avatar">?</div>
+        <div>สวัสดี <b id="userName"></b> <span class="role" id="roleTag"></span><br><a href="#" onclick="logout();return false" style="font-size:12px;color:var(--muted)">เปลี่ยนผู้ใช้</a></div>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="dash">✨ ภาพรวม</button>
+      <button class="tab" data-tab="move">🔄 เบิกจากคลัง &amp; ใช้ในหน่วย</button>
+      <button class="tab" data-tab="table">📋 ตารางทั้งหมด</button>
+      <button class="tab" data-tab="alerts">🔔 ต้องเบิก <span class="badge" id="alertBadge">0</span></button>
+      <button class="tab" data-tab="history">🕘 ประวัติ</button>
+    </nav>
+  </header>
+
+  <main id="appMain" class="hidden">
+
+    <!-- ===== Dashboard: stock status ===== -->
+    <section id="tab-dash">
+      <div class="phead">
+        <div><h2>ภาพรวมสต็อก</h2><p id="dataInfo"></p></div>
+        <div class="xbar"><button class="btn btn-xls btn-sm" data-xls="dash">Excel</button><button class="btn btn-pdf btn-sm" data-pdf="dash">PDF</button></div>
+      </div>
+      <div class="kpis">
+        <div class="kpi" data-jump="all"><div class="lbl"><i class="dot" style="background:var(--ink)"></i>รายการทั้งหมด</div><div class="val" id="kTotal">0</div><div class="sub">เวชภัณฑ์ในระบบ</div></div>
+        <div class="kpi" data-jump="alert"><div class="lbl"><i class="dot" style="background:var(--alert)"></i>ถึงจุดสั่งเบิก</div><div class="val" id="kAlert" style="color:var(--alert)">0</div><div class="sub">คงเหลือ ≤ Minimum</div></div>
+        <div class="kpi" data-jump="ok"><div class="lbl"><i class="dot" style="background:var(--sage)"></i>ปกติ</div><div class="val" id="kOk">0</div><div class="sub">อยู่ในช่วงที่เหมาะสม</div></div>
+        <div class="kpi" data-jump="over"><div class="lbl"><i class="dot" style="background:var(--over)"></i>เกิน Safety</div><div class="val" id="kOver">0</div><div class="sub">มีของมากเกินไป</div></div>
+        <div class="kpi" data-jump="pending"><div class="lbl"><i class="dot" style="background:var(--pend)"></i>ยังไม่ได้นับ</div><div class="val" id="kPending">0</div><div class="sub">ยังไม่มียอดคงเหลือ</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h3>สถานะสต็อก <small>ทุกรายการ</small></h3><div class="chart-box"><canvas id="chStatus"></canvas></div></div>
+        <div class="card"><h3>Top 10 ใช้เยอะสุด <small>Minimum · Par · Safety (ตามหน่วยบรรจุ)</small></h3><div class="chart-box"><canvas id="chTop"></canvas></div></div>
+      </div>
+      <div class="card">
+        <h3>หลักการคำนวณ</h3>
+        <div class="rule">
+          <span><b>Par</b> = ยอดเบิกรวมทั้งปี ÷ 12</span>
+          <span><b>Safety stock</b> = 1.5 × Par (ปัดขึ้น)</span>
+          <span><b>Minimum stock</b> = 0.5 × Par (ปัดขึ้น)</span>
+          <span>แจ้งเตือนเมื่อ <b>คงเหลือ ≤ Minimum</b></span>
+          <span>ควรเบิก = Safety − คงเหลือ</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Movement: receive from store & ward usage ===== -->
+    <section id="tab-move" class="hidden">
+      <div class="phead">
+        <div><h2>เบิกจากคลัง &amp; ใช้ในหน่วยงาน</h2><p>รับเข้าจากคลังเวชภัณฑ์ (เพิ่มสต็อก) และการนำไปใช้ในหอผู้ป่วย (ลดสต็อก)</p></div>
+        <div class="xbar"><button class="btn btn-xls btn-sm" data-xls="move">Excel</button><button class="btn btn-pdf btn-sm" data-pdf="move">PDF</button></div>
+      </div>
+
+      <div class="card entry admin-only">
+        <h3>บันทึกรายการ <small>เฉพาะ Admin</small></h3>
+        <div class="row">
+          <div><label>ประเภท</label>
+            <div class="seg" id="txTypeSeg" style="margin:0">
+              <button data-type="IN" class="on">📥 รับเข้าจากคลัง</button>
+              <button data-type="OUT">📤 ใช้ในหอผู้ป่วย</button>
+            </div></div>
+          <div><label>วันที่</label><input type="date" id="txDate" class="dinput"></div>
+          <div style="flex:1;min-width:200px"><label>หมายเหตุ (เช่น เลขที่ใบเบิก)</label><input id="txNote" class="dinput" style="width:100%" maxlength="200"></div>
+        </div>
+        <datalist id="itemList"></datalist>
+        <div class="lines" id="txLines"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn btn-soft btn-sm" onclick="addLine()">＋ เพิ่มแถว</button>
+          <button class="btn btn-ghost btn-sm" onclick="resetLines()">ล้าง</button>
+          <span class="count" id="txSum" style="margin-left:auto"></span>
+          <button class="btn btn-pri" onclick="submitLines()">บันทึก</button>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <span class="count">ช่วงเวลา</span>
+        <input type="date" id="mFrom" class="dinput" onchange="renderMove()">
+        <span class="count">ถึง</span>
+        <input type="date" id="mTo" class="dinput" onchange="renderMove()">
+        <button class="fchip" data-range="7">7 วัน</button>
+        <button class="fchip" data-range="30">30 วัน</button>
+        <button class="fchip on" data-range="month">เดือนนี้</button>
+        <button class="fchip" data-range="all">ทั้งหมด</button>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="lbl"><i class="dot" style="background:var(--in)"></i>ครั้งที่รับเข้าจากคลัง</div><div class="val" id="mInN">0</div><div class="sub" id="mInSub">0 ชนิด</div></div>
+        <div class="kpi"><div class="lbl"><i class="dot" style="background:var(--out)"></i>ครั้งที่ใช้ในหอผู้ป่วย</div><div class="val" id="mOutN">0</div><div class="sub" id="mOutSub">0 ชนิด</div></div>
+        <div class="kpi"><div class="lbl"><i class="dot" style="background:var(--over)"></i>ปรับยอดนับ</div><div class="val" id="mCntN">0</div><div class="sub">ครั้ง</div></div>
+        <div class="kpi"><div class="lbl"><i class="dot" style="background:var(--latte)"></i>วันที่มีความเคลื่อนไหว</div><div class="val" id="mDays">0</div><div class="sub">วัน</div></div>
+      </div>
+      <div class="card" style="margin-bottom:14px"><h3>ความเคลื่อนไหวรายวัน <small>จำนวนครั้งที่บันทึก (รายการ)</small></h3><div class="chart-box" style="height:250px"><canvas id="chDaily"></canvas></div></div>
+      <div class="grid2e">
+        <div class="card"><h3>Top 10 รับเข้าจากคลัง <small>จำนวนตามหน่วยบรรจุ</small></h3><div class="chart-box"><canvas id="chTopIn"></canvas></div></div>
+        <div class="card"><h3>Top 10 ใช้ในหอผู้ป่วย <small>จำนวนตามหน่วยบรรจุ</small></h3><div class="chart-box"><canvas id="chTopOut"></canvas></div></div>
+      </div>
+      <div class="card">
+        <h3>สรุปรายเวชภัณฑ์ในช่วงที่เลือก</h3>
+        <div class="table-wrap" style="max-height:420px">
+          <table class="t"><thead><tr><th>รหัส</th><th>ชื่อเวชภัณฑ์</th><th>หน่วยบรรจุ</th><th class="num">รับเข้า</th><th class="num">ใช้ไป</th><th class="num">สุทธิ</th><th class="num">คงเหลือปัจจุบัน</th></tr></thead>
+          <tbody id="moveBody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Table ===== -->
+    <section id="tab-table" class="hidden">
+      <div class="phead">
+        <div><h2>ตารางเวชภัณฑ์ทั้งหมด</h2><p class="viewer-only">โหมดดูอย่างเดียว · หากต้องแก้ไขกรุณาเข้าสู่ระบบเป็น Admin</p><p class="admin-only">พิมพ์ยอดในช่อง "คงเหลือ" เพื่อปรับยอดนับจริง หรือกด ＋ / − เพื่อรับเข้า / ตัดใช้</p></div>
+        <div class="xbar"><button class="btn btn-xls btn-sm" data-xls="table">Excel</button><button class="btn btn-pdf btn-sm" data-pdf="table">PDF</button></div>
+      </div>
+      <div class="toolbar">
+        <div class="search"><input id="q" placeholder="ค้นหารหัส ชื่อเวชภัณฑ์ หรือหน่วยบรรจุ" oninput="renderTable()"></div>
+        <button class="fchip on" data-f="all">ทั้งหมด</button>
+        <button class="fchip" data-f="alert">ต้องเบิก</button>
+        <button class="fchip" data-f="ok">ปกติ</button>
+        <button class="fchip" data-f="over">เกิน</button>
+        <button class="fchip" data-f="pending">ยังไม่นับ</button>
+        <button class="fchip" data-f="nouse">ไม่มีการเบิก</button>
+        <label class="switch"><input type="checkbox" id="showMonths" onchange="renderTable()"> ยอดรายเดือน</label>
+        <button class="btn btn-latte btn-sm admin-only" onclick="openItem()">＋ เพิ่มรายการ</button>
+      </div>
+      <div class="count" id="tblCount" style="margin-bottom:6px"></div>
+      <div class="table-wrap">
+        <table class="t"><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table>
+      </div>
+    </section>
+
+    <!-- ===== Alerts ===== -->
+    <section id="tab-alerts" class="hidden">
+      <div class="phead">
+        <div><h2>รายการที่ต้องเบิก</h2><p>คงเหลือเท่ากับหรือต่ำกว่า Minimum · แนะนำให้เบิกจนถึงระดับ Safety stock</p></div>
+        <div class="xbar">
+          <button class="btn btn-latte btn-sm admin-only" onclick="receiveAllAlerts()">📥 รับเข้าตามที่ควรเบิก</button>
+          <button class="btn btn-soft btn-sm" onclick="copyRequisition()">คัดลอกใบเบิก</button>
+          <button class="btn btn-xls btn-sm" data-xls="alerts">Excel</button><button class="btn btn-pdf btn-sm" data-pdf="alerts">PDF</button>
+        </div>
+      </div>
+      <div id="alertList"></div>
+    </section>
+
+    <!-- ===== History ===== -->
+    <section id="tab-history" class="hidden">
+      <div class="phead">
+        <div><h2>ประวัติการเคลื่อนไหว</h2><p>ทุกการรับเข้า ตัดใช้ และปรับยอด บันทึกพร้อมชื่อผู้ทำรายการ</p></div>
+        <div class="xbar"><button class="btn btn-xls btn-sm" data-xls="history">Excel</button><button class="btn btn-pdf btn-sm" data-pdf="history">PDF</button></div>
+      </div>
+      <div class="toolbar">
+        <div class="search"><input id="hq" placeholder="ค้นหารหัส ชื่อ ผู้บันทึก หรือหมายเหตุ" oninput="renderHistory()"></div>
+        <button class="fchip on" data-h="all">ทั้งหมด</button>
+        <button class="fchip" data-h="IN">รับเข้า</button>
+        <button class="fchip" data-h="OUT">ใช้ไป</button>
+        <button class="fchip" data-h="COUNT">ปรับยอด</button>
+        <input type="date" id="hFrom" class="dinput" onchange="renderHistory()">
+        <span class="count">ถึง</span>
+        <input type="date" id="hTo" class="dinput" onchange="renderHistory()">
+      </div>
+      <div class="count" id="hCount" style="margin-bottom:6px"></div>
+      <div class="table-wrap">
+        <table class="t"><thead><tr><th>วันที่</th><th>ประเภท</th><th>รหัส</th><th>ชื่อเวชภัณฑ์</th><th class="num">จำนวน</th><th class="num">ก่อน → หลัง</th><th>ผู้บันทึก</th><th>หมายเหตุ</th><th>เวลาบันทึก</th></tr></thead>
+        <tbody id="hBody"></tbody></table>
+      </div>
+    </section>
+  </main>
+
+  <footer id="appFooter" class="hidden">
+    ข้อมูลอ้างอิงยอดเบิกปี <span id="fYear"></span> · <a id="sheetLink" href="#" target="_blank">เปิด Google Sheet</a>
+  </footer>
+
+  <!-- ===== Save bar (admin count adjust) ===== -->
+  <div id="savebar">
+    <span>ปรับยอดนับ <b id="dirtyCount">0</b> รายการ</span>
+    <button class="btn btn-ghost btn-sm" style="color:#fff;border-color:#34557a" onclick="discardDirty()">ยกเลิก</button>
+    <button class="btn btn-latte btn-sm" onclick="saveDirty()">บันทึก</button>
+  </div>
+
+  <!-- ===== Quick IN/OUT modal ===== -->
+  <div class="modal hidden" id="qModal">
+    <div class="modal-card" style="max-width:440px">
+      <h2 id="qTitle">รับเข้า</h2>
+      <div class="count" id="qName" style="margin-bottom:10px"></div>
+      <div class="frm">
+        <div><label>จำนวน (<span id="qUnit"></span>)</label><input type="number" min="1" step="1" id="qQty" oninput="qPreview()"></div>
+        <div><label>วันที่</label><input type="date" id="qDate"></div>
+        <div class="full"><label>หมายเหตุ</label><input id="qNote" maxlength="200"></div>
+      </div>
+      <div class="preview">
+        <div><b id="qBefore">0</b><small>คงเหลือเดิม</small></div>
+        <div><b id="qAfter">0</b><small>คงเหลือใหม่</small></div>
+        <div><b id="qMin">0</b><small>Minimum</small></div>
+        <div><b id="qSafety">0</b><small>Safety</small></div>
+      </div>
+      <div class="mactions">
+        <button class="btn btn-ghost" onclick="closeModal('qModal')">ยกเลิก</button>
+        <button class="btn btn-pri" onclick="submitQuick()">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Item modal ===== -->
+  <div class="modal hidden" id="itemModal">
+    <div class="modal-card">
+      <h2 id="mTitle">เพิ่มรายการ</h2>
+      <div class="frm">
+        <div><label>รหัสเวชภัณฑ์ *</label><input id="fCode" maxlength="40"></div>
+        <div><label>หน่วยบรรจุ</label><input id="fUnit" placeholder="เช่น กล่อง:(100 อัน)" maxlength="60"></div>
+        <div class="full"><label>ชื่อเวชภัณฑ์ *</label><input id="fName" maxlength="250"></div>
+        <div class="full"><label>ยอดเบิกรายเดือน (ม.ค. – ธ.ค.)</label><div class="months" id="fMonths"></div></div>
+      </div>
+      <div class="preview">
+        <div><b id="pTotal">0</b><small>รวมทั้งปี</small></div>
+        <div><b id="pPar">0</b><small>Par / เดือน</small></div>
+        <div><b id="pMin">0</b><small>Minimum</small></div>
+        <div><b id="pSafety">0</b><small>Safety stock</small></div>
+      </div>
+      <div class="mactions">
+        <button class="btn btn-out left hidden" id="btnDel" onclick="deleteCurrent()">ลบรายการ</button>
+        <button class="btn btn-ghost" onclick="closeModal('itemModal')">ยกเลิก</button>
+        <button class="btn btn-pri" onclick="submitItem()">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="newData" class="hidden">🔄 มีข้อมูลใหม่จากเครื่องอื่น <button class="btn btn-pri btn-xs" onclick="applyPending()">อัปเดตเลย</button></div>
+  <div id="pdfStage"></div>
+  <div id="toast"></div>
+  <div id="loader" class="hidden"><div class="cup" id="loaderArt"></div><div id="loaderText">กำลังโหลด...</div></div>
+
+<script>
+  /* ================= การเชื่อมต่อ Google Apps Script =================
+   * ใส่ URL ของ Web App ที่ได้จาก Apps Script (ลงท้ายด้วย /exec)
+   * ต้อง Deploy แบบ "ดำเนินการในฐานะ: ฉัน" และ "ผู้ที่มีสิทธิ์เข้าถึง: ทุกคน"
+   */
+  var API_URL = 'https://script.google.com/macros/s/AKfycbwzs6RwuGVixjvg1NF3o1Jo9syanTlczSFPe-RQ2n79ym_eX4gigdNm-48CZx39Ikgb/exec';
+  var READ_ACTIONS = {getAppData:1, getVersion:1};   // อ่านข้อมูลด้วย GET, บันทึกด้วย POST
+
+  /** เรียก API: คืนค่าเป็น Promise ของ data */
+  function api(action, args){
+    args = args || [];
+    var req;
+    if (READ_ACTIONS[action]) {
+      req = fetch(API_URL + '?action=' + encodeURIComponent(action) + '&_=' + Date.now(), {method:'GET', redirect:'follow'});
+    } else {
+      // ใช้ text/plain เพื่อไม่ให้เบราว์เซอร์ส่ง CORS preflight (Apps Script ไม่รองรับ OPTIONS)
+      req = fetch(API_URL, {method:'POST', redirect:'follow', headers:{'Content-Type':'text/plain;charset=utf-8'},
+                            body: JSON.stringify({action:action, args:args})});
+    }
+    return req.then(function(r){
+      if (!r.ok) throw new Error('เซิร์ฟเวอร์ตอบกลับ HTTP ' + r.status);
+      return r.text();
+    }).then(function(t){
+      var j;
+      try { j = JSON.parse(t); } catch (e) { throw new Error('ได้คำตอบที่ไม่ใช่ JSON: ตรวจว่า deploy code.gs เวอร์ชันล่าสุด และตั้งสิทธิ์เป็น "ทุกคน" แล้ว'); }
+      if (!j.ok) throw new Error(j.error || 'เกิดข้อผิดพลาด');
+      return j.data;
+    }, function(e){
+      if (e instanceof TypeError) throw new Error('เชื่อมต่อ Apps Script ไม่ได้ ตรวจอินเทอร์เน็ต, API_URL และการตั้งสิทธิ์ "ทุกคน"');
+      throw e;
+    });
+  }
+
+  /* ================= Illustrations (line-art medical supplies) ================= */
+  var ART = {
+    syringe:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="25" width="28" height="14" rx="2" fill="#bae6fd"/><path d="M44 32h8M52 24v16M16 32H5M22 25v5M28 25v5M34 25v5"/></svg>',
+    pill:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><g transform="rotate(-35 32 32)"><path d="M20 22a10 10 0 0 0 0 20h12V22z" fill="#bae6fd"/><rect x="10" y="22" width="44" height="20" rx="10"/><path d="M32 22v20"/></g></svg>',
+    iv:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M28 4h8M32 4v5"/><path d="M20 9h24a3 3 0 0 1 3 3v26a9 9 0 0 1-9 9H26a9 9 0 0 1-9-9V12a3 3 0 0 1 3-3z" fill="#bae6fd"/><path d="M23 20h7M23 27h7M23 34h7M32 47v6M29 53h6v4h-6zM32 57v5"/></svg>',
+    bandage:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><g transform="rotate(-40 32 32)"><rect x="4" y="22" width="56" height="20" rx="10"/><rect x="22" y="22" width="20" height="20" fill="#bae6fd"/><circle cx="28" cy="28" r=".8" fill="currentColor"/><circle cx="36" cy="28" r=".8" fill="currentColor"/><circle cx="28" cy="36" r=".8" fill="currentColor"/><circle cx="36" cy="36" r=".8" fill="currentColor"/></g></svg>',
+    mask:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 22c6-3 30-3 36 0v14c-4 8-32 8-36 0z" fill="#bae6fd"/><path d="M14 25c-8 0-9 12 0 12M50 25c8 0 9 12 0 12M20 28h24M20 33h24"/></svg>',
+    bottle:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="22" y="6" width="20" height="9" rx="2"/><path d="M20 15h24v40a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4z" fill="#bae6fd"/><path d="M32 29v14M25 36h14"/></svg>',
+    thermo:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><g transform="rotate(35 32 32)"><path d="M28 8a4 4 0 0 1 8 0v34a8 8 0 1 1-8 0z" fill="#bae6fd"/><path d="M32 22v24"/><path d="M36 16h3M36 22h3M36 28h3"/></g></svg>',
+    glove:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 58V36l-7-9a3 3 0 0 1 5-4l5 6V12a3 3 0 0 1 6 0v14V8a3 3 0 0 1 6 0v18V11a3 3 0 0 1 6 0v18-12a3 3 0 0 1 6 0v22c0 9-5 14-9 19z" fill="#bae6fd"/><path d="M22 52h21"/></svg>',
+    cup:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 26h34v12a14 14 0 0 1-14 14h-6a14 14 0 0 1-14-14z" fill="#bae6fd"/><path d="M46 30h4a6 6 0 0 1 0 12h-6M8 58h44M24 8c-3 4 3 6 0 10M32 8c-3 4 3 6 0 10"/></svg>'
+  };
+  (function buildArt(){
+    var keys = ['syringe','pill','iv','bandage','mask','bottle','thermo','glove'];
+    var spots = [[4,14],[88,10],[14,62],[80,52],[46,84],[93,84],[30,30],[64,26],[6,90],[56,58],[72,92],[38,6]];
+    var h = '';
+    spots.forEach(function(p, i){
+      var k = keys[i % keys.length], size = 46 + (i * 13) % 40;
+      h += '<div class="fl" style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + size + 'px;height:' + size + 'px;--d:' + (5 + i % 5) + 's;--dl:-' + (i * 0.7) + 's;--r0:' + (-10 + i % 7) + 'deg;--r1:' + (4 + i % 9) + 'deg">' + ART[k] + '</div>';
+    });
+    document.getElementById('floaters').innerHTML = h;
+    document.getElementById('loginArt').innerHTML = ['syringe','pill','iv','bandage','mask'].map(function(k){ return '<span>' + ART[k] + '</span>'; }).join('');
+    document.getElementById('loaderArt').innerHTML = ART.pill;
+  })();
+
+  /* ================= State ================= */
+  var MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  var STATUS = {
+    alert:  {t:'ต้องเบิก',     c:'s-alert',  color:'#f43f5e'},
+    ok:     {t:'ปกติ',        c:'s-ok',     color:'#14b8a6'},
+    over:   {t:'เกิน Safety',  c:'s-over',   color:'#6366f1'},
+    pending:{t:'ยังไม่นับ',    c:'s-pending',color:'#cbd5e1'},
+    nouse:  {t:'ไม่มีการเบิก', c:'s-nouse',  color:'#e2e8f0'}
+  };
+  var TXT = {IN:'รับเข้าจากคลัง', OUT:'ใช้ในหอผู้ป่วย', COUNT:'ปรับยอดนับ'};
+  var STATUS_ORDER = {alert:0, pending:1, ok:2, over:3, nouse:4};
+  var DATA = null, CFG = {safetyFactor:1.5, minFactor:0.5}, BYCODE = {};
+  var dirty = {};
+  var sortKey = 'status', sortDir = 1, filter = 'all', hFilter = 'all', curTab = 'dash';
+  var editingCode = null, quick = null, txType = 'IN', loginRole = 'viewer', charts = {};
+  var LS = {user:'ss19d_user', role:'ss19d_role', pin:'ss19d_pin', recent:'ss19d_recent'};
+
+  /* ================= Utils ================= */
+  function $(id){ return document.getElementById(id); }
+  function qsa(sel, root){ return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function fmt(n, d){ if (n === null || n === undefined || n === '') return '–'; return Number(n).toLocaleString('th-TH', {minimumFractionDigits:d||0, maximumFractionDigits:d||0}); }
+  function toast(msg, err){ var t = $('toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : ''); clearTimeout(t._h); t._h = setTimeout(function(){ t.className = err ? 'err' : ''; }, err ? 4500 : 2800); }
+  function loading(on, txt){ $('loader').classList.toggle('hidden', !on); if (txt) $('loaderText').textContent = txt; }
+  function user(){ return localStorage.getItem(LS.user) || ''; }
+  function isAdmin(){ return localStorage.getItem(LS.role) === 'admin'; }
+  function pin(){ return localStorage.getItem(LS.pin) || ''; }
+  function iso(d){ function p(n){ return (n < 10 ? '0' : '') + n; } return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function thDate(s){ if (!s) return ''; var a = s.split('-'); return a[2] + '/' + a[1] + '/' + (Number(a[0]) + 543); }
+  function call(fn, args, ok, txt, fail){
+    loading(true, txt || 'กำลังโหลด...');
+    api(fn, args).then(function(res){ loading(false); ok && ok(res); },
+      function(e){ loading(false); var m = e && e.message ? e.message : String(e); toast(m, true); fail && fail(m); });
+  }
+  function calc(months, onHand){
+    var total = months.reduce(function(a,b){ return a + (Number(b)||0); }, 0);
+    var par = total / 12;
+    var safety = Math.ceil(par * CFG.safetyFactor - 1e-9);
+    var min = Math.ceil(par * CFG.minFactor - 1e-9);
+    var has = onHand !== '' && onHand !== null && onHand !== undefined;
+    var oh = has ? Number(onHand) : null, status;
+    if (par === 0) status = 'nouse';
+    else if (!has) status = 'pending';
+    else if (oh <= min) status = 'alert';
+    else if (oh > safety) status = 'over';
+    else status = 'ok';
+    return {total:total, par:Math.round(par*100)/100, safety:safety, min:min, onHand:oh,
+            suggest:(has && par > 0) ? Math.max(0, safety - oh) : null, status:status};
+  }
+  function closeModal(id){ $(id).classList.add('hidden'); }
+
+  /* ================= Login & roles ================= */
+  function renderRecent(){
+    var list = JSON.parse(localStorage.getItem(LS.recent) || '[]');
+    $('recentNames').innerHTML = list.map(function(n){ return '<button class="chip" data-n="' + esc(n) + '">' + esc(n) + '</button>'; }).join('');
+  }
+  function setLoginRole(r){
+    loginRole = r;
+    qsa('#roleSeg button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-role') === r); });
+    $('pinBox').classList.toggle('hidden', r !== 'admin');
+    if (r === 'admin') setTimeout(function(){ $('loginPin').focus(); }, 30);
+  }
+  function rememberName(n){
+    var list = JSON.parse(localStorage.getItem(LS.recent) || '[]').filter(function(x){ return x !== n; });
+    list.unshift(n); localStorage.setItem(LS.recent, JSON.stringify(list.slice(0, 6)));
+  }
+  function doLogin(){
+    var n = $('loginName').value.trim();
+    if (!n) { toast('กรอกชื่อก่อนนะคะ', true); $('loginName').focus(); return; }
+    if (loginRole === 'admin') {
+      var p = $('loginPin').value.trim();
+      if (!p) { toast('กรอก PIN ผู้ดูแลด้วยค่ะ', true); return; }
+      call('checkAdmin', [p], function(ok){
+        if (!ok) { toast('PIN ไม่ถูกต้อง', true); return; }
+        localStorage.setItem(LS.user, n); localStorage.setItem(LS.role, 'admin'); localStorage.setItem(LS.pin, p);
+        rememberName(n); enterApp();
+      }, 'กำลังตรวจสอบ PIN...');
+    } else {
+      localStorage.setItem(LS.user, n); localStorage.setItem(LS.role, 'viewer'); localStorage.removeItem(LS.pin);
+      rememberName(n); enterApp();
+    }
+  }
+  function applyRole(){
+    var a = isAdmin();
+    document.body.classList.toggle('admin', a);
+    document.body.classList.toggle('viewer', !a);
+    $('roleTag').textContent = a ? 'Admin' : 'ดูอย่างเดียว';
+    $('roleTag').className = 'role ' + (a ? 'a' : 'v');
+  }
+  function logout(){
+    if (Object.keys(dirty).length && !confirm('ยังมียอดที่ยังไม่บันทึก ต้องการออกใช่ไหม?')) return;
+    dirty = {}; updateSaveBar();
+    [LS.user, LS.role, LS.pin].forEach(function(k){ localStorage.removeItem(k); });
+    ['appHeader','appMain','appFooter'].forEach(function(id){ $(id).classList.add('hidden'); });
+    $('login').classList.remove('hidden'); $('loginName').value = ''; $('loginPin').value = ''; setLoginRole('viewer'); renderRecent();
+  }
+  function enterApp(){
+    var n = user();
+    $('userName').textContent = n; $('avatar').textContent = n.charAt(0).toUpperCase();
+    applyRole();
+    $('login').classList.add('hidden');
+    ['appHeader','appMain','appFooter'].forEach(function(id){ $(id).classList.remove('hidden'); });
+    if (!DATA) loadData(); else renderAll();
+    if (isAdmin()) {               // the PIN saved on this device may have been changed on the server
+      api('checkAdmin', [pin()]).then(function(ok){ if (!ok) downgrade('PIN Admin ถูกเปลี่ยนแล้ว ตอนนี้เป็นโหมดดูอย่างเดียว'); }, function(){});
+    }
+  }
+  function downgrade(msg){ localStorage.setItem(LS.role, 'viewer'); localStorage.removeItem(LS.pin); dirty = {}; updateSaveBar(); applyRole(); renderAll(); if (msg) toast(msg, true); }
+  function adminFail(m){ if (/PIN/.test(m)) downgrade(); }
+
+  /* ================= Data ================= */
+  function loadData(){
+    if (Object.keys(dirty).length && !confirm('มียอดที่ยังไม่บันทึก รีเฟรชแล้วจะหายไป ต้องการต่อไหม?')) return;
+    dirty = {}; updateSaveBar();
+    call('getAppData', [], setData, 'กำลังโหลดข้อมูล ✨ (ครั้งแรกอาจใช้เวลาสักครู่)');
+  }
+  function setData(res){
+    DATA = res; CFG = res.config; BYCODE = {};
+    DATA.items.forEach(function(i){ BYCODE[i.code] = i; });
+    $('unitName').textContent = CFG.unitName;
+    $('fYear').textContent = CFG.year;
+    $('sheetLink').href = CFG.sheetUrl;
+    lastSync = new Date(); $('newData').classList.add('hidden'); syncLabel(true);
+    $('itemList').innerHTML = DATA.items.map(function(i){ return '<option value="' + esc(i.code + ' — ' + i.name) + '">'; }).join('');
+    renderAll();
+  }
+  function renderAll(){
+    if (!DATA) return;
+    updateBadge();
+    if (curTab === 'dash') renderDash();
+    if (curTab === 'move') renderMove();
+    if (curTab === 'table') renderTable();
+    if (curTab === 'alerts') renderAlerts();
+    if (curTab === 'history') renderHistory();
+  }
+  function counts(){
+    var c = {alert:0, ok:0, over:0, pending:0, nouse:0};
+    DATA.items.forEach(function(i){ c[i.status]++; });
+    return c;
+  }
+  function updateBadge(){
+    var n = DATA.items.map(view).filter(function(i){ return i.status === 'alert'; }).length;
+    var b = $('alertBadge'); b.textContent = n; b.classList.toggle('zero', n === 0);
+  }
+
+  /* ================= Tabs ================= */
+  function showTab(t){
+    curTab = t;
+    ['dash','move','table','alerts','history'].forEach(function(x){ $('tab-' + x).classList.toggle('hidden', x !== t); });
+    qsa('.tab').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-tab') === t); });
+    renderAll();
+    window.scrollTo(0, 0);
+  }
+
+  /* ================= Charts ================= */
+  function chartReady(){
+    if (typeof Chart === 'undefined') return false;
+    Chart.defaults.font.family = "'Prompt', sans-serif";
+    Chart.defaults.color = '#5b7a99';
+    return true;
+  }
+  function mkChart(key, el, cfg){ if (charts[key]) charts[key].destroy(); charts[key] = new Chart(el, cfg); }
+  var LEG = { position:'bottom', labels:{ usePointStyle:true, boxWidth:7 } };
+
+  /* ================= Dashboard ================= */
+  function renderDash(){
+    var c = counts();
+    $('kTotal').textContent = DATA.items.length;
+    $('kAlert').textContent = c.alert; $('kOk').textContent = c.ok; $('kOver').textContent = c.over; $('kPending').textContent = c.pending;
+    $('dataInfo').textContent = 'อัปเดต ' + DATA.serverTime + ' · รายการที่ไม่มีการเบิกทั้งปี ' + c.nouse + ' รายการจะไม่ถูกแจ้งเตือน';
+    if (!chartReady()) return;
+    var keys = ['alert','ok','over','pending','nouse'];
+    mkChart('status', $('chStatus'), {
+      type:'doughnut',
+      data:{ labels: keys.map(function(k){ return STATUS[k].t; }),
+             datasets:[{ data: keys.map(function(k){ return c[k]; }), backgroundColor: keys.map(function(k){ return STATUS[k].color; }), borderWidth:3, borderColor:'#ffffff' }]},
+      options:{ maintainAspectRatio:false, cutout:'66%', plugins:{ legend:LEG }, onClick:function(e, el){ if (el.length) jump(keys[el[0].index]); } }
+    });
+    var top = DATA.items.slice().sort(function(a,b){ return b.par - a.par; }).slice(0,10);
+    mkChart('top', $('chTop'), {
+      type:'bar',
+      data:{ labels: top.map(function(i){ return i.code; }), datasets:[
+        {label:'Minimum', data: top.map(function(i){ return i.min; }), backgroundColor:'#fda4af', borderRadius:5},
+        {label:'Par', data: top.map(function(i){ return i.par; }), backgroundColor:'#7dd3fc', borderRadius:5},
+        {label:'Safety stock', data: top.map(function(i){ return i.safety; }), backgroundColor:'#0b2545', borderRadius:5}]},
+      options:{ maintainAspectRatio:false, indexAxis:'y', plugins:{ legend:LEG,
+        tooltip:{ callbacks:{ title:function(x){ var it = top[x[0].dataIndex]; return it.code + ' · ' + it.name; },
+                              label:function(x){ return x.dataset.label + ': ' + fmt(x.raw, x.dataset.label === 'Par' ? 2 : 0) + ' ' + top[x.dataIndex].unit; } } } },
+        scales:{ x:{ grid:{ color:'#e0f2fe' } }, y:{ grid:{ display:false } } } }
+    });
+  }
+  function jump(f){ setFilter(f); showTab('table'); }
+
+  /* ================= Movement dashboard ================= */
+  function setRange(r){
+    var to = new Date(), from = new Date();
+    if (r === 'all') { $('mFrom').value = ''; $('mTo').value = ''; }
+    else {
+      if (r === 'month') from = new Date(to.getFullYear(), to.getMonth(), 1);
+      else from.setDate(to.getDate() - Number(r) + 1);
+      $('mFrom').value = iso(from); $('mTo').value = iso(to);
+    }
+    qsa('[data-range]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-range') === r); });
+    if (DATA) renderMove();
+  }
+  function inRange(d, f, t){ return (!f || d >= f) && (!t || d <= t); }
+  function moveSummary(){
+    var f = $('mFrom').value, t = $('mTo').value;
+    var list = DATA.tx.filter(function(x){ return inRange(x.date, f, t); }), per = {};
+    list.forEach(function(x){
+      if (x.type === 'COUNT') return;
+      var p = per[x.code] || (per[x.code] = {inQ:0, outQ:0});
+      if (x.type === 'IN') p.inQ += x.qty; else p.outQ += x.qty;
+    });
+    var rows = Object.keys(per).map(function(k){
+      var it = BYCODE[k] || {name:'(ลบรายการแล้ว)', unit:'', onHand:null};
+      return {code:k, name:it.name, unit:it.unit, inQ:per[k].inQ, outQ:per[k].outQ, net:per[k].inQ - per[k].outQ, onHand:it.onHand};
+    }).sort(function(a,b){ return (b.inQ + b.outQ) - (a.inQ + a.outQ); });
+    return {list:list, rows:rows};
+  }
+  function renderMove(){
+    if (!$('txDate').value) $('txDate').value = iso(new Date());
+    if (!$('txLines').children.length) resetLines();
+    var s = moveSummary(), list = s.list;
+    var ins = list.filter(function(x){ return x.type === 'IN'; }), outs = list.filter(function(x){ return x.type === 'OUT'; });
+    function distinct(a){ var o = {}; a.forEach(function(x){ o[x.code] = 1; }); return Object.keys(o).length; }
+    $('mInN').textContent = ins.length; $('mInSub').textContent = distinct(ins) + ' ชนิดเวชภัณฑ์';
+    $('mOutN').textContent = outs.length; $('mOutSub').textContent = distinct(outs) + ' ชนิดเวชภัณฑ์';
+    $('mCntN').textContent = list.filter(function(x){ return x.type === 'COUNT'; }).length;
+    var days = {}; list.forEach(function(x){ days[x.date] = days[x.date] || {IN:0, OUT:0, COUNT:0}; days[x.date][x.type]++; });
+    var dk = Object.keys(days).sort();
+    $('mDays').textContent = dk.length;
+    $('moveBody').innerHTML = s.rows.map(function(r){
+      return '<tr><td class="code">' + esc(r.code) + '</td><td class="name">' + esc(r.name) + '</td><td class="unit">' + esc(r.unit) + '</td>' +
+        '<td class="num plus">' + (r.inQ ? '+' + fmt(r.inQ) : '–') + '</td><td class="num minus">' + (r.outQ ? '−' + fmt(r.outQ) : '–') + '</td>' +
+        '<td class="num">' + fmt(r.net) + '</td><td class="num"><b>' + fmt(r.onHand) + '</b></td></tr>';
+    }).join('') || '<tr><td colspan="7">' + emptyHtml('bottle', 'ยังไม่มีการรับเข้าหรือใช้ไปในช่วงนี้') + '</td></tr>';
+
+    if (!chartReady()) return;
+    mkChart('daily', $('chDaily'), {
+      type:'bar',
+      data:{ labels: dk.map(thDate), datasets:[
+        {label:'รับเข้าจากคลัง', data: dk.map(function(d){ return days[d].IN; }), backgroundColor:'#14b8a6', borderRadius:5},
+        {label:'ใช้ในหอผู้ป่วย', data: dk.map(function(d){ return days[d].OUT; }), backgroundColor:'#f43f5e', borderRadius:5}]},
+      options:{ maintainAspectRatio:false, plugins:{ legend:LEG }, scales:{ x:{ grid:{ display:false } }, y:{ beginAtZero:true, ticks:{ precision:0 }, grid:{ color:'#e0f2fe' } } } }
+    });
+    function topChart(key, el, field, color, label){
+      var top = s.rows.filter(function(r){ return r[field] > 0; }).sort(function(a,b){ return b[field] - a[field]; }).slice(0,10);
+      mkChart(key, el, { type:'bar',
+        data:{ labels: top.map(function(r){ return r.code; }), datasets:[{ label:label, data: top.map(function(r){ return r[field]; }), backgroundColor:color, borderRadius:5 }]},
+        options:{ maintainAspectRatio:false, indexAxis:'y', plugins:{ legend:{ display:false },
+          tooltip:{ callbacks:{ title:function(x){ var r = top[x[0].dataIndex]; return r.code + ' · ' + r.name; }, label:function(x){ return label + ': ' + fmt(x.raw) + ' ' + top[x.dataIndex].unit; } } } },
+          scales:{ x:{ beginAtZero:true, grid:{ color:'#e0f2fe' } }, y:{ grid:{ display:false } } } } });
+    }
+    topChart('topIn', $('chTopIn'), 'inQ', '#14b8a6', 'รับเข้า');
+    topChart('topOut', $('chTopOut'), 'outQ', '#f43f5e', 'ใช้ไป');
+  }
+
+  /* ---------- Entry form (admin) ---------- */
+  function setTxType(t){
+    txType = t;
+    qsa('#txTypeSeg button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-type') === t); });
+    qsa('#txLines .line').forEach(updateLineInfo);
+  }
+  function addLine(code, qty){
+    var d = document.createElement('div');
+    d.className = 'line';
+    d.innerHTML = '<span class="n"></span><input class="dinput li-item" list="itemList" placeholder="พิมพ์รหัสหรือชื่อเวชภัณฑ์">' +
+      '<input class="dinput li-qty" type="number" min="1" step="1" placeholder="จำนวน" style="text-align:right">' +
+      '<span class="info"></span><button class="btn btn-ghost btn-xs li-del" title="ลบแถว">✕</button>';
+    $('txLines').appendChild(d);
+    if (code) d.querySelector('.li-item').value = code + ' — ' + (BYCODE[code] ? BYCODE[code].name : '');
+    if (qty) d.querySelector('.li-qty').value = qty;
+    numberLines(); updateLineInfo(d);
+    return d;
+  }
+  function resetLines(){ $('txLines').innerHTML = ''; for (var i = 0; i < 3; i++) addLine(); $('txNote').value = ''; }
+  function numberLines(){ qsa('#txLines .line').forEach(function(l, i){ l.querySelector('.n').textContent = i + 1; }); }
+  function lineCode(l){
+    var v = l.querySelector('.li-item').value.trim(), c = v.split(' — ')[0].trim();
+    if (BYCODE[c]) return c;
+    return BYCODE[v.toUpperCase()] ? v.toUpperCase() : '';
+  }
+  function updateLineInfo(l){
+    var c = lineCode(l), q = Number(l.querySelector('.li-qty').value) || 0, info = l.querySelector('.info');
+    if (!c) info.textContent = l.querySelector('.li-item').value ? 'ไม่พบรหัสนี้' : '';
+    else {
+      var it = BYCODE[c], b = it.onHand || 0, a = txType === 'IN' ? b + q : b - q;
+      info.innerHTML = esc(it.unit) + '<br>คงเหลือ ' + fmt(b) + ' → <b' + (a < 0 ? ' style="color:var(--alert)"' : '') + '>' + fmt(a) + '</b>';
+    }
+    var n = qsa('#txLines .line').filter(function(x){ return lineCode(x) && Number(x.querySelector('.li-qty').value) > 0; }).length;
+    $('txSum').textContent = n ? 'พร้อมบันทึก ' + n + ' รายการ' : '';
+  }
+  function submitLines(){
+    var list = [], bad = null;
+    qsa('#txLines .line').forEach(function(l, i){
+      var v = l.querySelector('.li-item').value.trim(), q = l.querySelector('.li-qty').value.trim();
+      if (!v && !q) return;
+      var c = lineCode(l);
+      if (!c) { bad = bad || ('แถวที่ ' + (i + 1) + ': เลือกเวชภัณฑ์จากรายการ'); return; }
+      if (!(Number(q) > 0) || Math.floor(Number(q)) !== Number(q)) { bad = bad || ('แถวที่ ' + (i + 1) + ': ใส่จำนวนเป็นเลขจำนวนเต็ม'); return; }
+      list.push({code:c, type:txType, qty:Number(q), date:$('txDate').value, note:$('txNote').value.trim()});
+    });
+    if (bad) { toast(bad, true); return; }
+    if (!list.length) { toast('ยังไม่มีรายการให้บันทึก', true); return; }
+    var type = txType;
+    call('addTransactions', [list, user(), pin()], function(res){
+      setData(res); resetLines();
+      toast((type === 'IN' ? 'รับเข้าจากคลัง ' : 'ตัดใช้ในหอผู้ป่วย ') + list.length + ' รายการแล้ว');
+    }, 'กำลังบันทึก...', adminFail);
+  }
+
+  /* ---------- Quick IN/OUT from table ---------- */
+  function openQuick(code, type){
+    var it = BYCODE[code]; if (!it) return;
+    quick = {code:code, type:type};
+    $('qTitle').textContent = type === 'IN' ? '📥 รับเข้าจากคลัง' : '📤 ใช้ในหอผู้ป่วย';
+    $('qName').textContent = it.code + ' · ' + it.name;
+    $('qUnit').textContent = it.unit;
+    $('qQty').value = type === 'IN' && it.suggest ? it.suggest : '';
+    $('qDate').value = iso(new Date()); $('qNote').value = '';
+    $('qMin').textContent = fmt(it.min); $('qSafety').textContent = fmt(it.safety);
+    qPreview();
+    $('qModal').classList.remove('hidden');
+    setTimeout(function(){ $('qQty').focus(); $('qQty').select(); }, 40);
+  }
+  function qPreview(){
+    var it = BYCODE[quick.code], b = it.onHand || 0, q = Number($('qQty').value) || 0;
+    var a = quick.type === 'IN' ? b + q : b - q;
+    $('qBefore').textContent = fmt(b); $('qAfter').textContent = fmt(a);
+    $('qAfter').style.color = (a < 0 || a <= it.min) ? 'var(--alert)' : '';
+  }
+  function submitQuick(){
+    var q = Number($('qQty').value);
+    if (!(q > 0) || Math.floor(q) !== q) { toast('ใส่จำนวนเป็นเลขจำนวนเต็มมากกว่า 0', true); return; }
+    call('addTransactions', [[{code:quick.code, type:quick.type, qty:q, date:$('qDate').value, note:$('qNote').value.trim()}], user(), pin()], function(res){
+      closeModal('qModal'); setData(res); toast('บันทึกแล้ว');
+    }, 'กำลังบันทึก...', adminFail);
+  }
+
+  /* ================= Table ================= */
+  var COLS = [
+    {k:'code', t:'รหัส'}, {k:'name', t:'ชื่อเวชภัณฑ์'}, {k:'unit', t:'หน่วยบรรจุ'}, {k:'months', month:true},
+    {k:'total', t:'รวมทั้งปี', num:true}, {k:'par', t:'Par/เดือน', num:true}, {k:'min', t:'Min', num:true},
+    {k:'safety', t:'Safety', num:true}, {k:'onHand', t:'คงเหลือ', num:true}, {k:'suggest', t:'ควรเบิก', num:true},
+    {k:'status', t:'สถานะ'}, {k:'_act', admin:true}
+  ];
+  function setFilter(f){ filter = f; qsa('[data-f]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-f') === f); }); if (DATA) renderTable(); }
+  function renderHead(showM){
+    var h = '';
+    COLS.forEach(function(c){
+      if (c.month) { if (showM) MONTHS.forEach(function(m, i){ h += '<th class="num" data-k="m' + i + '">' + m + '<span class="arr">↕</span></th>'; }); return; }
+      if (c.admin) { if (isAdmin()) h += '<th>จัดการ</th>'; return; }
+      var on = sortKey === c.k;
+      h += '<th class="' + (c.num ? 'num ' : '') + (on ? 'sorted' : '') + '" data-k="' + c.k + '">' + c.t + '<span class="arr">' + (on ? (sortDir > 0 ? '▲' : '▼') : '↕') + '</span></th>';
+    });
+    $('thead').innerHTML = h;
+  }
+  function view(i){
+    if (dirty.hasOwnProperty(i.code)) {
+      var c = calc(i.months, dirty[i.code]);
+      return Object.assign({}, i, {onHand:c.onHand, suggest:c.suggest, status:c.status});
+    }
+    return i;
+  }
+  function sortVal(i, k){
+    if (k === 'status') return STATUS_ORDER[i.status] * 1e9 - (i.suggest || 0);
+    if (/^m\d+$/.test(k)) return i.months[Number(k.slice(1))];
+    var v = i[k];
+    if (v === null || v === undefined) return sortDir > 0 ? Infinity : -Infinity;
+    return v;
+  }
+  function currentRows(){
+    var q = $('q').value.trim().toLowerCase();
+    var rows = DATA.items.map(view).filter(function(i){
+      if (filter !== 'all' && i.status !== filter) return false;
+      return !q || (i.code + ' ' + i.name + ' ' + i.unit).toLowerCase().indexOf(q) >= 0;
+    });
+    rows.sort(function(a, b){
+      var x = sortVal(a, sortKey), y = sortVal(b, sortKey);
+      if (typeof x === 'string' || typeof y === 'string') return String(x).localeCompare(String(y), 'th') * sortDir;
+      return (x - y) * sortDir;
+    });
+    return rows;
+  }
+  function renderTable(){
+    if (!DATA) return;
+    var showM = $('showMonths').checked;
+    renderHead(showM);
+    var rows = currentRows();
+    $('tblCount').textContent = 'แสดง ' + rows.length + ' จาก ' + DATA.items.length + ' รายการ';
+    $('tbody').innerHTML = rows.map(function(i){ return rowHtml(i, showM); }).join('') ||
+      '<tr><td colspan="30">' + emptyHtml('pill', 'ไม่พบรายการที่ค้นหา') + '</td></tr>';
+  }
+  function rowHtml(i, showM){
+    var st = STATUS[i.status], admin = isAdmin();
+    var val = dirty.hasOwnProperty(i.code) ? dirty[i.code] : (i.onHand === null ? '' : i.onHand);
+    var pct = (i.safety > 0 && i.onHand !== null) ? Math.min(100, Math.round(i.onHand / i.safety * 100)) : 0;
+    var m = showM ? i.months.map(function(v){ return '<td class="m' + (v ? ' has' : '') + '">' + fmt(v) + '</td>'; }).join('') : '';
+    var oh = admin
+      ? '<input class="oh' + (dirty.hasOwnProperty(i.code) ? ' dirty' : '') + '" type="number" min="0" step="1" inputmode="numeric" data-code="' + esc(i.code) + '" value="' + esc(val) + '" placeholder="นับ">'
+      : '<b>' + fmt(i.onHand) + '</b>';
+    return '<tr data-code="' + esc(i.code) + '" class="' + (i.status === 'alert' ? 'row-alert' : '') + '">' +
+      '<td class="code">' + esc(i.code) + '</td><td class="name">' + esc(i.name) + '</td><td class="unit">' + esc(i.unit) + '</td>' + m +
+      '<td class="num">' + fmt(i.total) + '</td><td class="num">' + fmt(i.par, 2) + '</td><td class="num">' + fmt(i.min) + '</td>' +
+      '<td class="num"><b>' + fmt(i.safety) + '</b></td>' +
+      '<td class="num">' + oh + '<div class="bar"><i style="width:' + pct + '%;background:' + st.color + '"></i></div></td>' +
+      '<td class="num">' + (i.suggest ? '<span class="sug">' + fmt(i.suggest) + '</span>' : (i.suggest === 0 ? '0' : '–')) + '</td>' +
+      '<td><span class="pill ' + st.c + '">' + st.t + '</span></td>' +
+      (admin ? '<td class="act"><button class="btn btn-in btn-xs" data-q="IN" data-c="' + esc(i.code) + '" title="รับเข้าจากคลัง">＋</button> ' +
+               '<button class="btn btn-out btn-xs" data-q="OUT" data-c="' + esc(i.code) + '" title="ใช้ในหอผู้ป่วย">−</button> ' +
+               '<button class="btn btn-soft btn-xs" data-edit="' + esc(i.code) + '" title="แก้ไขรายการ">✎</button></td>' : '') +
+    '</tr>';
+  }
+  function updateSaveBar(){ var n = Object.keys(dirty).length; $('dirtyCount').textContent = n; $('savebar').classList.toggle('show', n > 0); }
+  function discardDirty(){ dirty = {}; updateSaveBar(); renderTable(); updateBadge(); }
+  function saveDirty(){
+    var ups = Object.keys(dirty).map(function(k){ return {code:k, onHand:dirty[k]}; });
+    if (!ups.length) return;
+    call('saveStock', [ups, user(), pin()], function(res){
+      dirty = {}; updateSaveBar(); setData(res);
+      var a = counts().alert;
+      toast('ปรับยอดแล้ว ' + ups.length + ' รายการ' + (a ? ' · มี ' + a + ' รายการต้องเบิก' : ''));
+    }, 'กำลังบันทึก...', adminFail);
+  }
+
+  /* ================= Alerts ================= */
+  function alertItems(){ return DATA.items.filter(function(i){ return i.status === 'alert'; }).sort(function(a,b){ return b.suggest - a.suggest; }); }
+  function emptyHtml(art, msg){ return '<div class="empty"><div class="e">' + ART[art] + '</div>' + msg + '</div>'; }
+  function renderAlerts(){
+    var list = alertItems();
+    if (!list.length) { $('alertList').innerHTML = '<div class="card">' + emptyHtml('bottle', '<b>ยังไม่มีรายการที่ต่ำกว่า Minimum</b><br>ชิลได้เลย 😎') + '</div>'; return; }
+    $('alertList').innerHTML = '<div class="alert-grid">' + list.map(function(i){
+      return '<div class="acard"><div class="code">' + esc(i.code) + '</div><div class="nm">' + esc(i.name) + '</div>' +
+        '<div class="nums"><div><b>' + fmt(i.onHand) + '</b><small>คงเหลือ</small></div><div><b>' + fmt(i.min) + '</b><small>Minimum</small></div>' +
+        '<div><b>' + fmt(i.safety) + '</b><small>Safety</small></div><div class="go"><b>' + fmt(i.suggest) + '</b><small>ควรเบิก</small></div></div>' +
+        '<div class="count" style="margin-top:8px;display:flex;align-items:center;gap:6px"><span style="flex:1">' + esc(i.unit) + (i.updatedBy ? ' · ' + esc(i.updatedBy) + ' ' + esc(i.updatedAt) : '') + '</span>' +
+        '<button class="btn btn-in btn-xs admin-only" data-q="IN" data-c="' + esc(i.code) + '">＋ รับเข้า</button></div></div>';
+    }).join('') + '</div>';
+  }
+  function receiveAllAlerts(){
+    var list = alertItems();
+    if (!list.length) { toast('ยังไม่มีรายการที่ต้องเบิก'); return; }
+    $('txLines').innerHTML = '';
+    list.forEach(function(i){ addLine(i.code, i.suggest); });
+    setTxType('IN'); $('txDate').value = iso(new Date()); $('txNote').value = 'รับตามใบเบิก ' + thDate(iso(new Date()));
+    showTab('move');
+    toast('เตรียมไว้ ' + list.length + ' รายการ ตรวจจำนวนที่ได้รับจริงแล้วกดบันทึก');
+  }
+  function copyRequisition(){
+    var list = alertItems();
+    if (!list.length) { toast('ยังไม่มีรายการที่ต้องเบิก'); return; }
+    var txt = 'ใบเบิกเวชภัณฑ์ หน่วยงาน 19D วันที่ ' + new Date().toLocaleDateString('th-TH') + '\nผู้จัดทำ: ' + user() + '\n\n' +
+      'ลำดับ\tรหัส\tชื่อเวชภัณฑ์\tหน่วย\tคงเหลือ\tจำนวนเบิก\n' +
+      list.map(function(i, n){ return (n + 1) + '\t' + i.code + '\t' + i.name + '\t' + i.unit + '\t' + i.onHand + '\t' + i.suggest; }).join('\n');
+    var ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('คัดลอกแล้ว วางใน Excel หรือ LINE ได้เลย'); } catch (e) { toast('คัดลอกไม่สำเร็จ', true); }
+    document.body.removeChild(ta);
+  }
+
+  /* ================= History ================= */
+  function historyRows(){
+    var q = $('hq').value.trim().toLowerCase(), f = $('hFrom').value, t = $('hTo').value;
+    return DATA.tx.filter(function(x){
+      if (hFilter !== 'all' && x.type !== hFilter) return false;
+      if (!inRange(x.date, f, t)) return false;
+      if (!q) return true;
+      var it = BYCODE[x.code] || {};
+      return (x.code + ' ' + (it.name || '') + ' ' + x.user + ' ' + x.note).toLowerCase().indexOf(q) >= 0;
+    }).slice().reverse();
+  }
+  function renderHistory(){
+    var rows = historyRows(), LIMIT = 500;
+    $('hCount').textContent = 'พบ ' + rows.length + ' รายการ' + (rows.length > LIMIT ? ' (แสดง ' + LIMIT + ' รายการล่าสุด · Export ได้ครบทุกรายการ)' : '');
+    $('hBody').innerHTML = rows.slice(0, LIMIT).map(function(x){
+      var it = BYCODE[x.code] || {name:'', unit:''};
+      var sign = x.type === 'IN' ? '<span class="plus">+' + fmt(x.qty) + '</span>' : x.type === 'OUT' ? '<span class="minus">−' + fmt(x.qty) + '</span>' : (x.qty > 0 ? '+' : '') + fmt(x.qty);
+      return '<tr><td>' + thDate(x.date) + '</td><td><span class="pill t-' + esc(x.type) + '">' + esc(TXT[x.type] || x.type) + '</span></td>' +
+        '<td class="code">' + esc(x.code) + '</td><td class="name">' + esc(it.name) + '</td><td class="num">' + sign + '</td>' +
+        '<td class="num">' + fmt(x.before) + ' → <b>' + fmt(x.after) + '</b></td><td>' + esc(x.user) + '</td><td>' + esc(x.note) + '</td><td class="unit">' + esc(x.ts) + '</td></tr>';
+    }).join('') || '<tr><td colspan="9">' + emptyHtml('iv', 'ยังไม่มีประวัติ') + '</td></tr>';
+  }
+
+  /* ================= Add / Edit item (admin) ================= */
+  function buildMonthInputs(){
+    $('fMonths').innerHTML = MONTHS.map(function(m, i){ return '<div><label>' + m + '</label><input type="number" min="0" id="fm' + i + '" value="0" oninput="previewItem()"></div>'; }).join('');
+  }
+  function openItem(code){
+    editingCode = code || null;
+    var it = code ? BYCODE[code] : null;
+    $('mTitle').textContent = it ? 'แก้ไข ' + it.code : 'เพิ่มรายการใหม่';
+    $('fCode').value = it ? it.code : ''; $('fName').value = it ? it.name : ''; $('fUnit').value = it ? it.unit : '';
+    for (var i = 0; i < 12; i++) $('fm' + i).value = it ? it.months[i] : 0;
+    $('btnDel').classList.toggle('hidden', !it);
+    previewItem();
+    $('itemModal').classList.remove('hidden');
+  }
+  function formMonths(){ var a = []; for (var i = 0; i < 12; i++) a.push(Math.max(0, Number($('fm' + i).value) || 0)); return a; }
+  function previewItem(){
+    var c = calc(formMonths(), '');
+    $('pTotal').textContent = fmt(c.total); $('pPar').textContent = fmt(c.par, 2); $('pMin').textContent = fmt(c.min); $('pSafety').textContent = fmt(c.safety);
+  }
+  function submitItem(){
+    var item = {code:$('fCode').value.trim(), name:$('fName').value.trim(), unit:$('fUnit').value.trim(), months:formMonths(), originalCode:editingCode || ''};
+    if (!item.code || !item.name) { toast('กรอกรหัสและชื่อเวชภัณฑ์ให้ครบ', true); return; }
+    call('saveItem', [item, user(), pin()], function(res){ closeModal('itemModal'); setData(res); toast(editingCode ? 'แก้ไขเรียบร้อย' : 'เพิ่มรายการเรียบร้อย'); }, 'กำลังบันทึก...', adminFail);
+  }
+  function deleteCurrent(){
+    if (!editingCode || !confirm('ลบรายการ ' + editingCode + ' ออกจากระบบ?')) return;
+    delete dirty[editingCode]; updateSaveBar();
+    call('deleteItem', [editingCode, user(), pin()], function(res){ closeModal('itemModal'); setData(res); toast('ลบรายการแล้ว'); }, 'กำลังลบ...', adminFail);
+  }
+
+  /* ================= Export Excel / PDF ================= */
+  var STATUS_TXT = {alert:'ต้องเบิก', ok:'ปกติ', over:'เกิน Safety', pending:'ยังไม่นับ', nouse:'ไม่มีการเบิก'};
+  var VIEW_NAME = {dash:'ภาพรวมสต็อก', move:'เบิกจากคลังและใช้ในหน่วย', table:'ตารางทั้งหมด', alerts:'รายการต้องเบิก', history:'ประวัติการเคลื่อนไหว'};
+  function nz(v){ return v === null || v === undefined ? '' : v; }
+  function stamp(){ var d = new Date(); function p(n){ return (n < 10 ? '0' : '') + n; } return (d.getFullYear() + 543) + '' + p(d.getMonth() + 1) + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()); }
+  function rangeText(f, t){ return (f || t) ? 'ช่วง ' + (f ? thDate(f) : 'เริ่มต้น') + ' – ' + (t ? thDate(t) : 'ล่าสุด') : 'ทุกช่วงเวลา'; }
+  function txRow(x){ var it = BYCODE[x.code] || {name:''}; return [thDate(x.date), TXT[x.type] || x.type, x.code, it.name, x.qty, nz(x.before), x.after, x.user, x.note]; }
+  function exportSets(v){
+    var TXH = ['วันที่','ประเภท','รหัส','ชื่อเวชภัณฑ์','จำนวน','ก่อน','หลัง','ผู้บันทึก','หมายเหตุ'];
+    if (v === 'dash') {
+      var c = counts(), top = DATA.items.slice().sort(function(a,b){ return b.par - a.par; }).slice(0,10);
+      return [
+        {name:'สรุปสถานะ', head:['หัวข้อ','จำนวนรายการ'], rows:[['รายการทั้งหมด', DATA.items.length], ['ถึงจุดสั่งเบิก (คงเหลือ ≤ Min)', c.alert], ['ปกติ', c.ok], ['เกิน Safety stock', c.over], ['ยังไม่ได้นับ', c.pending], ['ไม่มีการเบิกทั้งปี', c.nouse]]},
+        {name:'Top10 ใช้มากสุด', head:['ลำดับ','รหัส','ชื่อเวชภัณฑ์','หน่วยบรรจุ','รวมทั้งปี','Par/เดือน','Minimum','Safety stock'], rows: top.map(function(i, n){ return [n + 1, i.code, i.name, i.unit, i.total, i.par, i.min, i.safety]; })},
+        {name:'หลักการคำนวณ', head:['ค่า','สูตร'], rows:[['Par','ยอดเบิกรวมทั้งปี ÷ 12'], ['Safety stock','1.5 × Par (ปัดขึ้น)'], ['Minimum stock','0.5 × Par (ปัดขึ้น)'], ['แจ้งเตือน','คงเหลือ ≤ Minimum stock'], ['ควรเบิก','Safety stock − คงเหลือ']]}
+      ];
+    }
+    if (v === 'move') {
+      var s = moveSummary(), rt = rangeText($('mFrom').value, $('mTo').value);
+      return [
+        {name:'สรุปรายเวชภัณฑ์', sub:rt, head:['รหัส','ชื่อเวชภัณฑ์','หน่วยบรรจุ','รับเข้าจากคลัง','ใช้ในหอผู้ป่วย','สุทธิ','คงเหลือปัจจุบัน'],
+          rows: s.rows.map(function(r){ return [r.code, r.name, r.unit, r.inQ, r.outQ, r.net, nz(r.onHand)]; })},
+        {name:'รายการเคลื่อนไหว', sub:rt, head:TXH, rows: s.list.filter(function(x){ return x.type !== 'COUNT'; }).map(txRow)}
+      ];
+    }
+    if (v === 'alerts') {
+      return [{name:'ใบเบิก', head:['ลำดับ','รหัส','ชื่อเวชภัณฑ์','หน่วยบรรจุ','คงเหลือ','Minimum','Safety stock','จำนวนที่ควรเบิก','ผู้บันทึกล่าสุด','เวลา'],
+        rows: alertItems().map(function(i, n){ return [n + 1, i.code, i.name, i.unit, i.onHand, i.min, i.safety, i.suggest, i.updatedBy, i.updatedAt]; })}];
+    }
+    if (v === 'history') {
+      return [{name:'ประวัติ', sub:rangeText($('hFrom').value, $('hTo').value), head:TXH, rows: historyRows().map(txRow)}];
+    }
+    var withM = $('showMonths').checked;
+    var head = ['รหัส','ชื่อเวชภัณฑ์','หน่วยบรรจุ'].concat(withM ? MONTHS : []).concat(['รวมทั้งปี','Par/เดือน','Minimum','Safety stock','คงเหลือ','ควรเบิก','สถานะ']);
+    return [{name:'ตารางทั้งหมด', head:head, rows: currentRows().map(function(i){
+      return [i.code, i.name, i.unit].concat(withM ? i.months : []).concat([i.total, i.par, i.min, i.safety, nz(i.onHand), nz(i.suggest), STATUS_TXT[i.status]]);
+    })}];
+  }
+  function exportExcel(v){
+    if (!DATA) return;
+    if (typeof XLSX === 'undefined') { toast('โหลดตัว Export Excel ไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง', true); return; }
+    var wb = XLSX.utils.book_new();
+    exportSets(v).forEach(function(set){
+      var aoa = [[CFG.title + ' · ' + VIEW_NAME[v] + ' · ' + set.name + (set.sub ? ' · ' + set.sub : '')],
+                 ['หน่วยงาน: ' + CFG.unitName + ' · ข้อมูลปี ' + CFG.year + ' · ออกรายงานโดย ' + user() + ' · ' + new Date().toLocaleString('th-TH')], []]
+        .concat([set.head]).concat(set.rows);
+      var ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = set.head.map(function(h){ return {wch: /ชื่อ/.test(h) ? 60 : (/หน่วย|หมายเหตุ/.test(h) ? 20 : 13)}; });
+      XLSX.utils.book_append_sheet(wb, ws, set.name.slice(0, 31));
+    });
+    XLSX.writeFile(wb, '19D_' + VIEW_NAME[v] + '_' + stamp() + '.xlsx');
+    toast('ดาวน์โหลด Excel แล้ว');
+  }
+  function exportPDF(v){
+    if (!DATA) return;
+    if (typeof html2pdf === 'undefined') { toast('โหลดตัว Export PDF ไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง', true); return; }
+    var h = '<h1>' + esc(CFG.title) + ' · ' + esc(VIEW_NAME[v]) + '</h1>' +
+      '<div class="meta">หน่วยงาน: ' + esc(CFG.unitName) + ' · ข้อมูลปี ' + CFG.year + ' · ออกรายงานโดย ' + esc(user()) + ' · ' + esc(new Date().toLocaleString('th-TH')) + '</div>';
+    var imgs = (v === 'dash' ? ['status','top'] : v === 'move' ? ['daily','topIn','topOut'] : []).filter(function(k){ return charts[k]; });
+    if (imgs.length) h += '<div class="imgs">' + imgs.map(function(k){ return '<img src="' + charts[k].toBase64Image() + '">'; }).join('') + '</div>';
+    exportSets(v).forEach(function(set){
+      var stCol = set.head.indexOf('สถานะ');
+      h += '<h2>' + esc(set.name) + (set.sub ? ' · ' + esc(set.sub) : '') + ' (' + set.rows.length + ' แถว)</h2><table><thead><tr>' +
+        set.head.map(function(x){ return '<th>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        set.rows.map(function(r){
+          return '<tr' + (stCol >= 0 && r[stCol] === STATUS_TXT.alert ? ' class="al"' : '') + '>' + r.map(function(x){
+            var n = typeof x === 'number';
+            return '<td' + (n ? ' class="n"' : '') + '>' + (n ? fmt(x, x % 1 ? 2 : 0) : esc(x)) + '</td>';
+          }).join('') + '</tr>';
+        }).join('') + '</tbody></table>';
+    });
+    var stage = $('pdfStage'); stage.innerHTML = h;
+    loading(true, 'กำลังสร้าง PDF...');
+    html2pdf().set({
+      margin:8, filename:'19D_' + VIEW_NAME[v] + '_' + stamp() + '.pdf',
+      image:{type:'jpeg', quality:0.95}, html2canvas:{scale:2, useCORS:true, windowWidth:1130},
+      jsPDF:{unit:'mm', format:'a4', orientation:'landscape'}, pagebreak:{mode:['css','legacy'], avoid:'tr'}
+    }).from(stage).save().then(function(){ loading(false); stage.innerHTML = ''; toast('ดาวน์โหลด PDF แล้ว'); })
+      .catch(function(e){ loading(false); toast('สร้าง PDF ไม่สำเร็จ: ' + e, true); });
+  }
+
+  /* ================= Events ================= */
+  document.addEventListener('click', function(e){
+    var t = e.target.closest ? e.target.closest('button, th[data-k], .kpi[data-jump]') : null;
+    if (!t) return;
+    var a;
+    if ((a = t.getAttribute('data-tab'))) return showTab(a);
+    if ((a = t.getAttribute('data-xls'))) return exportExcel(a);
+    if ((a = t.getAttribute('data-pdf'))) return exportPDF(a);
+    if ((a = t.getAttribute('data-jump'))) return jump(a);
+    if ((a = t.getAttribute('data-f'))) return setFilter(a);
+    if ((a = t.getAttribute('data-h'))) { hFilter = a; qsa('[data-h]').forEach(function(b){ b.classList.toggle('on', b === t); }); return renderHistory(); }
+    if ((a = t.getAttribute('data-range'))) return setRange(a);
+    if ((a = t.getAttribute('data-role'))) return setLoginRole(a);
+    if ((a = t.getAttribute('data-type'))) return setTxType(a);
+    if ((a = t.getAttribute('data-q'))) return openQuick(t.getAttribute('data-c'), a);
+    if ((a = t.getAttribute('data-edit'))) return openItem(a);
+    if ((a = t.getAttribute('data-n'))) { $('loginName').value = a; return; }
+    if (t.classList.contains('li-del')) { t.closest('.line').remove(); numberLines(); if (!$('txLines').children.length) addLine(); return; }
+    if (t.tagName === 'TH' && (a = t.getAttribute('data-k'))) { if (sortKey === a) sortDir *= -1; else { sortKey = a; sortDir = 1; } renderTable(); }
+  });
+  document.addEventListener('input', function(e){
+    var l = e.target.closest && e.target.closest('#txLines .line');
+    if (l) updateLineInfo(l);
+  });
+  document.addEventListener('change', function(e){
+    var el = e.target;
+    if (!(el.classList && el.classList.contains('oh'))) return;
+    var code = el.getAttribute('data-code'), orig = BYCODE[code].onHand, v = el.value.trim();
+    if (v !== '' && (isNaN(Number(v)) || Number(v) < 0)) { toast('กรอกเป็นตัวเลขตั้งแต่ 0 ขึ้นไป', true); el.value = ''; return; }
+    if ((v === '' && orig === null) || (v !== '' && Number(v) === orig)) delete dirty[code]; else dirty[code] = v;
+    updateSaveBar(); updateBadge();
+    var tr = el.closest('tr');   // re-render only this row so focus can move to the next box
+    if (tr) tr.outerHTML = rowHtml(view(BYCODE[code]), $('showMonths').checked);
+  });
+  document.addEventListener('keydown', function(e){
+    var t = e.target;
+    if (t.classList && t.classList.contains('oh') && e.key === 'Enter') {
+      var idx = qsa('.oh').indexOf(t);
+      t.dispatchEvent(new Event('change', {bubbles:true}));
+      var next = qsa('.oh')[idx + 1]; if (next) { next.focus(); next.select(); }
+    }
+    if ((t.id === 'loginName' || t.id === 'loginPin') && e.key === 'Enter') doLogin();
+    if (t.id === 'qQty' && e.key === 'Enter') submitQuick();
+    if (e.key === 'Escape') { closeModal('qModal'); closeModal('itemModal'); }
+  });
+  ['qModal','itemModal'].forEach(function(id){ $(id).addEventListener('click', function(e){ if (e.target.id === id) closeModal(id); }); });
+  window.addEventListener('beforeunload', function(e){ if (Object.keys(dirty).length) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* ================= Auto-sync (all devices) ================= */
+  var POLL_MS = 15000, lastSync = null, pending = false, polling = false;
+  function hhmm(d){ function p(n){ return (n < 10 ? '0' : '') + n; } return p(d.getHours()) + ':' + p(d.getMinutes()); }
+  function syncLabel(ok){
+    $('sync').classList.toggle('off', !ok);
+    $('syncText').textContent = ok ? 'Live · ' + (lastSync ? hhmm(lastSync) : '') : 'ออฟไลน์';
+  }
+  function busy(){
+    var ae = document.activeElement;
+    return Object.keys(dirty).length > 0 || !$('qModal').classList.contains('hidden') || !$('itemModal').classList.contains('hidden') ||
+      !$('loader').classList.contains('hidden') || (ae && ae.classList && ae.classList.contains('oh'));
+  }
+  function silentReload(){
+    polling = true;
+    api('getAppData').then(function(res){ polling = false; pending = false; setData(res); toast('🔄 อัปเดตข้อมูลล่าสุดแล้ว'); },
+      function(){ polling = false; syncLabel(false); });
+  }
+  function applyPending(){ if (Object.keys(dirty).length && !confirm('ยอดที่ยังไม่บันทึกจะหายไป อัปเดตเลยไหม?')) return; dirty = {}; updateSaveBar(); silentReload(); }
+  function poll(){
+    if (!DATA || polling || document.hidden || $('appMain').classList.contains('hidden')) return;
+    polling = true;
+    api('getVersion').then(function(v){
+      polling = false; syncLabel(true);
+      if (String(v) === String(DATA.version)) return;
+      if (busy()) { pending = true; $('newData').classList.remove('hidden'); }
+      else silentReload();
+    }, function(){ polling = false; syncLabel(false); });
+  }
+  setInterval(poll, POLL_MS);
+  setInterval(function(){ if (pending && !busy() && !Object.keys(dirty).length) silentReload(); }, 3000);
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) poll(); });
+
+  /* ================= Boot ================= */
+  buildMonthInputs();
+  renderRecent();
+  setRange('month');
+  if (user()) enterApp(); else setTimeout(function(){ $('loginName').focus(); }, 100);
+</script>
+</body>
+</html>
